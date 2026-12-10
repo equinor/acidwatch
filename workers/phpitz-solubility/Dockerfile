@@ -22,4 +22,4 @@ ENV OTEL_SDK_DISABLED=true
 
 USER 1000
 
-ENTRYPOINT ["opentelemetry-instrument", "python", "-m", "acidwatch_worker_phpitz_solubility"]
+ENTRYPOINT ["python", "-m", "acidwatch_worker_phpitz_solubility"]

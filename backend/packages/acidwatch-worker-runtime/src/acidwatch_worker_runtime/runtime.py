@@ -5,6 +5,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from pydantic import ValidationError
 
 from acidwatch_messaging.datamodel import Conditions
@@ -201,6 +205,9 @@ def run_worker_from_environment(adapter_type: type[BaseAdapter]) -> None:
     broker_url = os.environ.get("BROKER_URL")
     if broker_url is None:
         raise RuntimeError("BROKER_URL must be configured")
+    tracer_provider = TracerProvider()
+    tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+    trace.set_tracer_provider(tracer_provider)
     asyncio.run(
         run_worker(
             adapter_type,
