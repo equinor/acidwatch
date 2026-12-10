@@ -23,7 +23,8 @@ ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV OTEL_SDK_DISABLED=true
 
 USER 1000
 
-ENTRYPOINT ["python", "-m", "acidwatch_worker_srk_vanlaar"]
+ENTRYPOINT ["opentelemetry-instrument", "python", "-m", "acidwatch_worker_srk_vanlaar"]

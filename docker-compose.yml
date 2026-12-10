@@ -3,8 +3,13 @@ x-worker: &worker
   env_file:
     - path: backend/.env
       required: false
-  environment:
+  environment: &worker-environment
     BROKER_URL: amqp://guest:guest@rabbitmq:5672/
+    OTEL_SDK_DISABLED: "false"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    OTEL_METRICS_EXPORTER: none
+    OTEL_LOGS_EXPORTER: none
   develop:
     watch:
       - path: ./workers
@@ -26,6 +31,14 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  jaeger:
+    image: jaegertracing/jaeger:latest
+    container_name: jaeger
+    ports:
+      - "16686:16686" # Jaeger Web UI
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
 
   frontend:
     build:
@@ -64,48 +77,73 @@ services:
         required: false
     environment:
       BROKER_URL: amqp://guest:guest@rabbitmq:5672/
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      FASTAPI_OTEL_AUTO_CONFIGURE: "true"
+      OTEL_SERVICE_NAME: acidwatch
     depends_on:
       rabbitmq:
         condition: service_healthy
 
   worker-tocomo:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-tocomo
     build:
       context: .
       dockerfile: workers/tocomo/Dockerfile
 
   worker-arcs:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-arcs
     build:
       context: .
       dockerfile: workers/arcs/Dockerfile
 
   worker-phpitz-reactive:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-phpitz-reactive
     build:
       context: .
       dockerfile: workers/phpitz-reactive/Dockerfile
 
   worker-phpitz-solubility:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-phpitz-solubility
     build:
       context: .
       dockerfile: workers/phpitz-solubility/Dockerfile
 
   worker-gibbs-minimization:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-gibbs-minimization
     build:
       context: .
       dockerfile: workers/gibbs-minimization/Dockerfile
 
   worker-srk-vanlaar:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-srk-vanlaar
     build:
       context: .
       dockerfile: workers/srk-vanlaar/Dockerfile
 
   worker-ccstoolkit:
     <<: *worker
+    environment:
+      <<: *worker-environment
+      OTEL_SERVICE_NAME: worker-ccstoolkit
     build:
       context: .
       dockerfile: workers/ccstoolkit/Dockerfile

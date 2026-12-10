@@ -36,6 +36,7 @@ This starts:
 
 - the frontend at http://localhost:5173
 - the backend at http://localhost:8000 (REST docs at http://localhost:8000/api/docs)
+- Jaeger at http://localhost:16686, showing traces from the backend and the workers
 
 The frontend forwards everything under `/api` to the backend, so the browser
 only needs http://localhost:5173.

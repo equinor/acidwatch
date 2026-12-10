@@ -18,7 +18,8 @@ RUN date -u +%s > /app/build-time
 ENV PATH="/app/.venv/bin:$PATH"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV OTEL_SDK_DISABLED=true
 
 USER 1000
 
-ENTRYPOINT ["python", "-m", "acidwatch_worker_phpitz_reactive"]
+ENTRYPOINT ["opentelemetry-instrument", "python", "-m", "acidwatch_worker_phpitz_reactive"]

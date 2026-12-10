@@ -7,8 +7,6 @@ import fastapi
 from azure.monitor.opentelemetry import configure_azure_monitor
 
 from opentelemetry import trace
-from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.trace import get_tracer_provider
 
 from acidwatch_api.lifecycle import lifespan
@@ -63,9 +61,6 @@ if SETTINGS.applicationinsights_connection_string:
     configure_azure_monitor(
         connection_string=SETTINGS.applicationinsights_connection_string
     )
-
-HTTPXClientInstrumentor().instrument()
-FastAPIInstrumentor.instrument_app(fastapi_app)
 
 fastapi_app.include_router(router, prefix="/api")
 

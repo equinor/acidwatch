@@ -9,10 +9,14 @@ from typing import Any, Protocol, Self
 import aio_pika
 from azure.servicebus import ServiceBusMessage
 from azure.servicebus.aio import AutoLockRenewer, ServiceBusClient
+from opentelemetry import context, propagate
+from opentelemetry.instrumentation.aio_pika import AioPikaInstrumentor
 from pamqp.common import FieldTable
 from pydantic import BaseModel
 
 from acidwatch_messaging.queues import DEAD_LETTER_QUEUE, RESULTS_QUEUE
+
+AioPikaInstrumentor().instrument()
 
 MESSAGE_LOCK_RENEWAL_SECONDS = 7200
 Payload = BaseModel | dict[str, Any]
@@ -124,7 +128,9 @@ class RabbitMQTransport:
             queue = await channel.declare_queue(queue_name, passive=True)
             async with queue.iterator() as messages:
                 async for message in messages:
+                    token = context.attach(propagate.extract(message.headers))
                     yield RabbitMQMessage(message)
+                    context.detach(token)
         finally:
             await channel.close()
 

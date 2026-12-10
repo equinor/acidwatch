@@ -6,6 +6,8 @@ requires-python = ">=3.12, <3.14"
 dependencies = [
   "acidwatch-messaging",
   "httpx",
+  "opentelemetry-distro",
+  "opentelemetry-exporter-otlp-proto-http",
   "pydantic",
   "typing-extensions",
 ]
