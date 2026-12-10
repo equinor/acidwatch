@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import json
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import Awaitable, Callable
 from types import TracebackType
 from typing import Any, Protocol, Self
 
 import aio_pika
 from azure.servicebus import ServiceBusMessage
 from azure.servicebus.aio import AutoLockRenewer, ServiceBusClient
-from opentelemetry import context, propagate
 from opentelemetry.instrumentation.aio_pika import AioPikaInstrumentor
 from pamqp.common import FieldTable
 from pydantic import BaseModel
@@ -36,10 +35,13 @@ class Message(Protocol):
     async def reject(self) -> None: ...
 
 
+Handler = Callable[[Message], Awaitable[None]]
+
+
 class Transport(Protocol):
     async def publish(self, queue_name: str, payload: Payload) -> None: ...
 
-    def messages(self, queue_name: str) -> AsyncIterator[Message]: ...
+    async def consume(self, queue_name: str, handler: Handler) -> None: ...
 
 
 class RabbitMQMessage:
@@ -118,19 +120,25 @@ class RabbitMQTransport:
             mandatory=True,
         )
 
-    async def messages(self, queue_name: str) -> AsyncIterator[Message]:
+    async def consume(self, queue_name: str, handler: Handler) -> None:
         if self._connection is None:
             raise RuntimeError("Transport is not open")
 
         channel = await self._connection.channel()
         await channel.set_qos(prefetch_count=1)
+        failure: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+
+        async def on_message(message: aio_pika.abc.AbstractIncomingMessage) -> None:
+            try:
+                await handler(RabbitMQMessage(message))
+            except Exception as error:
+                if not failure.done():
+                    failure.set_exception(error)
+
         try:
             queue = await channel.declare_queue(queue_name, passive=True)
-            async with queue.iterator() as messages:
-                async for message in messages:
-                    token = context.attach(propagate.extract(message.headers))
-                    yield RabbitMQMessage(message)
-                    context.detach(token)
+            await queue.consume(on_message)
+            await failure
         finally:
             await channel.close()
 
@@ -188,7 +196,7 @@ class AzureServiceBusTransport:
                 )
             )
 
-    async def messages(self, queue_name: str) -> AsyncIterator[Message]:
+    async def consume(self, queue_name: str, handler: Handler) -> None:
         if self._client is None:
             raise RuntimeError("Transport is not open")
         receiver = self._client.get_queue_receiver(
@@ -203,7 +211,7 @@ class AzureServiceBusTransport:
         ):
             async for message in receiver:
                 renewer.register(receiver, message)
-                yield AzureServiceBusMessage(message, receiver)
+                await handler(AzureServiceBusMessage(message, receiver))
 
 
 def create_transport(

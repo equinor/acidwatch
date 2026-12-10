@@ -18,6 +18,7 @@ from acidwatch_api.broker.listener import result_listener
 from acidwatch_messaging import RESULTS_QUEUE, job_queue_name
 from acidwatch_api.settings import SETTINGS
 from tests.broker.integration.conftest import (
+    consume_messages,
     create_simulation_in_db,
     mock_transport,
     requires_docker,
@@ -49,13 +50,15 @@ async def _await_result(test_sessionmaker, model_input_id, timeout=5.0):
 
 
 async def _mock_worker_once(transport, model_id, handle):
-    async with asyncio.timeout(5):
-        async for message in transport.messages(job_queue_name(model_id)):
-            job = message.body
-            await transport.publish(RESULTS_QUEUE, handle(job))
-            await message.ack()
-            return job
-    raise AssertionError(f"No job received for {model_id}")
+    jobs = []
+
+    async def work(message):
+        jobs.append(message.body)
+        await transport.publish(RESULTS_QUEUE, handle(message.body))
+        await message.ack()
+
+    await consume_messages(transport, job_queue_name(model_id), 1, work)
+    return jobs[0]
 
 
 def _result_payload(job, concentrations=None, error=None):

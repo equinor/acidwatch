@@ -16,6 +16,7 @@ from acidwatch_messaging import (
     AdapterResult,
     HEARTBEATS_QUEUE,
     Heartbeat,
+    Message,
     RESULTS_QUEUE,
     Transport,
     job_queue_name,
@@ -99,17 +100,17 @@ async def heartbeat_listener(
     registry: HeartbeatRegistry,
     sessionmaker: db.SessionMaker,
 ) -> None:
-    async for message in transport.messages(HEARTBEATS_QUEUE):
+    async def handle(message: Message) -> None:
         try:
             heartbeat = Heartbeat.model_validate(message.body)
         except ValidationError:
             await message.reject()
-            continue
+            return
 
         descriptor = heartbeat.descriptor
         if descriptor is not None and descriptor.model_id != heartbeat.model_id:
             await message.reject()
-            continue
+            return
 
         registry.update(
             heartbeat.model_id,
@@ -126,14 +127,16 @@ async def heartbeat_listener(
                 logger.exception("Failed to record model %s", descriptor.model_id)
         await message.ack()
 
+    await transport.consume(HEARTBEATS_QUEUE, handle)
+
 
 async def result_listener(transport: Transport, sessionmaker: db.SessionMaker) -> None:
-    async for message in transport.messages(RESULTS_QUEUE):
+    async def handle(message: Message) -> None:
         try:
             adapter_result = AdapterResult.model_validate(message.body)
         except ValidationError:
             await message.reject()
-            continue
+            return
 
         try:
             next_job = _process_adapter_result(sessionmaker, adapter_result)
@@ -143,8 +146,10 @@ async def result_listener(transport: Transport, sessionmaker: db.SessionMaker) -
                 adapter_result.model_input_id,
             )
             await message.reject()
-            continue
+            return
 
         if next_job is not None:
             await transport.publish(job_queue_name(next_job.model_id), next_job)
         await message.ack()
+
+    await transport.consume(RESULTS_QUEUE, handle)

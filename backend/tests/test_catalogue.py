@@ -140,9 +140,9 @@ class FakeTransport:
     def __init__(self, *messages):
         self._messages = messages
 
-    async def messages(self, queue_name):
+    async def consume(self, queue_name, handler):
         for message in self._messages:
-            yield message
+            await handler(message)
 
 
 def heartbeat(model_id: str) -> FakeMessage:

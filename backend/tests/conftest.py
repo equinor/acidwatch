@@ -32,9 +32,8 @@ class IdleTransport:
     async def publish(self, queue_name, payload):
         self.published.append((queue_name, payload))
 
-    async def messages(self, queue_name):
+    async def consume(self, queue_name, handler):
         await asyncio.Event().wait()
-        yield
 
 
 @pytest.fixture(autouse=True)

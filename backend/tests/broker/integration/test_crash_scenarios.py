@@ -14,6 +14,7 @@ import pytest
 from acidwatch_api.broker.listener import result_listener
 from acidwatch_messaging import DEAD_LETTER_QUEUE, RESULTS_QUEUE, job_queue_name
 from tests.broker.integration.conftest import (
+    consume_messages,
     create_simulation_in_db,
     mock_transport,
     requires_docker,
@@ -30,13 +31,13 @@ class SimulatedListenerCrash(RuntimeError):
 
 async def _receive_jobs(transport, model_id, count):
     jobs = []
-    async with asyncio.timeout(5):
-        async for message in transport.messages(job_queue_name(model_id)):
-            jobs.append(message.body)
-            await message.ack()
-            if len(jobs) == count:
-                return jobs
-    raise AssertionError(f"Expected {count} jobs for {model_id}")
+
+    async def collect(message):
+        jobs.append(message.body)
+        await message.ack()
+
+    await consume_messages(transport, job_queue_name(model_id), count, collect)
+    return jobs
 
 
 async def test_listener_crash_before_ack_republishes_next_job_on_restart(

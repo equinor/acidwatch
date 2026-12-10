@@ -135,10 +135,9 @@ class AdapterWorker:
             name=f"{self._adapter_type.model_id}-heartbeats",
         )
         try:
-            async for message in self._transport.messages(
-                job_queue_name(self._adapter_type.model_id)
-            ):
-                await self._process_message(message)
+            await self._transport.consume(
+                job_queue_name(self._adapter_type.model_id), self._process_message
+            )
         finally:
             heartbeat_task.cancel()
             await asyncio.gather(heartbeat_task, return_exceptions=True)

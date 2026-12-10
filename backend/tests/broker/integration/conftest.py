@@ -106,13 +106,14 @@ def mock_transport(transport, *, before_ack=None, ack_side_effect=None):
     * ``publish`` is an ``AsyncMock`` wrapping the real ``transport.publish``.
       Publications reach the real broker and can also be inspected through
       ``mocked_transport.publish.await_args_list``.
-    * ``messages`` consumes from the real transport and yields lightweight
-      wrappers around the real messages. Their ``body`` is unchanged, and
-      their ``ack`` and ``reject`` methods delegate to the real message.
+    * ``consume`` consumes from the real transport and hands the handler
+      lightweight wrappers around the real messages. Their ``body`` is
+      unchanged, and their ``ack`` and ``reject`` methods delegate to the
+      real message.
 
     ``message_calls`` contains aggregate ``AsyncMock`` spies for ``ack`` and
     ``reject``. They are separate from ``mocked_transport`` because those
-    methods belong to each dynamically yielded message, not to the transport
+    methods belong to each dynamically handled message, not to the transport
     interface. This lets a test assert that a listener acknowledged two
     messages with ``message_calls.ack.await_count == 2`` without retaining
     every individual message object.
@@ -139,9 +140,8 @@ def mock_transport(transport, *, before_ack=None, ack_side_effect=None):
         publish=AsyncMock(wraps=transport.publish),
     )
 
-    async def messages(queue_name):
-        async for message in transport.messages(queue_name):
-
+    async def consume(queue_name, handler):
+        async def observed(message):
             async def ack():
                 if before_ack is not None:
                     before_ack()
@@ -152,14 +152,46 @@ def mock_transport(transport, *, before_ack=None, ack_side_effect=None):
                 await message_calls.reject()
                 await message.reject()
 
-            yield SimpleNamespace(
-                body=message.body,
-                ack=ack,
-                reject=reject,
+            await handler(
+                SimpleNamespace(
+                    body=message.body,
+                    ack=ack,
+                    reject=reject,
+                )
             )
 
-    mocked_transport.messages = messages
+        await transport.consume(queue_name, observed)
+
+    mocked_transport.consume = consume
     return mocked_transport, message_calls
+
+
+async def consume_messages(transport, queue_name, count, handler):
+    """Hand ``count`` messages from ``queue_name`` to ``handler``, then stop
+    consuming. Messages arriving after that stay on the queue."""
+    handled = 0
+    done = asyncio.Event()
+
+    async def counted(message):
+        nonlocal handled
+        if done.is_set():
+            return
+        await handler(message)
+        handled += 1
+        if handled == count:
+            done.set()
+
+    consumer = asyncio.create_task(transport.consume(queue_name, counted))
+    waiter = asyncio.create_task(done.wait())
+    try:
+        async with asyncio.timeout(5):
+            await asyncio.wait({consumer, waiter}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        consumer.cancel()
+        waiter.cancel()
+        await asyncio.gather(consumer, waiter, return_exceptions=True)
+    if not done.is_set():
+        raise AssertionError(f"Expected {count} messages on {queue_name}")
 
 
 @pytest.fixture(scope="module")

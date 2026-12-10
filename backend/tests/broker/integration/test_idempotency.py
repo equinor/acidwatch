@@ -12,6 +12,7 @@ import pytest
 from acidwatch_api.broker.listener import result_listener
 from acidwatch_messaging import RESULTS_QUEUE, job_queue_name
 from tests.broker.integration.conftest import (
+    consume_messages,
     create_simulation_in_db,
     mock_transport,
     requires_docker,
@@ -93,12 +94,12 @@ async def test_duplicate_result_message_is_ignored(transport, test_sessionmaker)
         )
 
         dispatched_concentrations = []
-        async with asyncio.timeout(5):
-            async for message in transport.messages(job_queue_name("model_b")):
-                dispatched_concentrations.append(message.body["concentrations"])
-                await message.ack()
-                if len(dispatched_concentrations) == 2:
-                    break
+
+        async def collect(message):
+            dispatched_concentrations.append(message.body["concentrations"])
+            await message.ack()
+
+        await consume_messages(transport, job_queue_name("model_b"), 2, collect)
         assert dispatched_concentrations == [{"H2O": 50}, {"H2O": 50}]
     finally:
         if not listener_task.done():
