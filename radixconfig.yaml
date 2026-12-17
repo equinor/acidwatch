@@ -165,87 +165,51 @@ spec:
               limits:
                   memory: "2000M"
                   cpu: "4000m"
-        - name: worker-phpitz-reactive
+        - name: worker-phpitz
           secrets:
               - BROKER_URL
           variables:
               BROKER_TRANSPORT: azure_service_bus
           environmentConfig:
               - environment: dev
-                variables:
-                    PHPITZ_API_BASE_URI: https://backend-phpitz-dev.radix.equinor.com
                 horizontalScaling:
                     minReplicas: 1
                     maxReplicas: 2
                     pollingInterval: 15
                     cooldownPeriod: 3600
                     triggers:
-                        - name: jobs
+                        - name: reactive-jobs
                           azureServiceBus:
                               namespace: acidwatch-messagebroker-dev
                               queueName: acidwatch.phpitz_reactive
                               messageCount: 50
                               connectionFromEnv: BROKER_URL
-              - environment: prod
-                variables:
-                    PHPITZ_API_BASE_URI: https://backend-phpitz-prod.radix.equinor.com
-                horizontalScaling:
-                    minReplicas: 1
-                    maxReplicas: 2
-                    pollingInterval: 15
-                    cooldownPeriod: 3600
-                    triggers:
-                        - name: jobs
-                          azureServiceBus:
-                              namespace: acidwatch-messagebroker-prod
-                              queueName: acidwatch.phpitz_reactive
-                              messageCount: 50
-                              connectionFromEnv: BROKER_URL
-          dockerfileName: workers/phpitz-reactive/Dockerfile
-          resources:
-              requests:
-                  memory: "300M"
-                  cpu: "100m"
-              limits:
-                  memory: "300M"
-                  cpu: "500m"
-        - name: worker-phpitz-solubility
-          secrets:
-              - BROKER_URL
-          variables:
-              BROKER_TRANSPORT: azure_service_bus
-          environmentConfig:
-              - environment: dev
-                variables:
-                    PHPITZ_API_BASE_URI: https://backend-phpitz-dev.radix.equinor.com
-                horizontalScaling:
-                    minReplicas: 1
-                    maxReplicas: 2
-                    pollingInterval: 15
-                    cooldownPeriod: 3600
-                    triggers:
-                        - name: jobs
+                        - name: solubility-jobs
                           azureServiceBus:
                               namespace: acidwatch-messagebroker-dev
                               queueName: acidwatch.phpitz_solubility
                               messageCount: 50
                               connectionFromEnv: BROKER_URL
               - environment: prod
-                variables:
-                    PHPITZ_API_BASE_URI: https://backend-phpitz-prod.radix.equinor.com
                 horizontalScaling:
                     minReplicas: 1
                     maxReplicas: 2
                     pollingInterval: 15
                     cooldownPeriod: 3600
                     triggers:
-                        - name: jobs
+                        - name: reactive-jobs
+                          azureServiceBus:
+                              namespace: acidwatch-messagebroker-prod
+                              queueName: acidwatch.phpitz_reactive
+                              messageCount: 50
+                              connectionFromEnv: BROKER_URL
+                        - name: solubility-jobs
                           azureServiceBus:
                               namespace: acidwatch-messagebroker-prod
                               queueName: acidwatch.phpitz_solubility
                               messageCount: 50
                               connectionFromEnv: BROKER_URL
-          dockerfileName: workers/phpitz-solubility/Dockerfile
+          dockerfileName: workers/phpitz/Dockerfile
           resources:
               requests:
                   memory: "300M"

@@ -56,10 +56,8 @@ jobs:
             test_path: ""
           - worker: gibbs-minimization
             test_path: tests
-          - worker: phpitz-reactive
-            test_path: ""
-          - worker: phpitz-solubility
-            test_path: ""
+          - worker: phpitz
+            test_path: tests
 
     steps:
     - uses: actions/checkout@v4

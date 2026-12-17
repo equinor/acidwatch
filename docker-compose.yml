@@ -80,17 +80,11 @@ services:
       context: .
       dockerfile: workers/arcs/Dockerfile
 
-  worker-phpitz-reactive:
+  worker-phpitz:
     <<: *worker
     build:
       context: .
-      dockerfile: workers/phpitz-reactive/Dockerfile
-
-  worker-phpitz-solubility:
-    <<: *worker
-    build:
-      context: .
-      dockerfile: workers/phpitz-solubility/Dockerfile
+      dockerfile: workers/phpitz/Dockerfile
 
   worker-gibbs-minimization:
     <<: *worker

@@ -40,3 +40,11 @@ class PhpitzSolubilityAdapter(BaseAdapter):
     description = "Computational model developed by Baard Kaasa as part of our CCS research on CO2 Impurities. Solubility part."
     category = "PhaseEquilibrium"
     parameters: PhpitzModelParameters
+
+
+class PhpitzReactiveAdapter(BaseAdapter):
+    model_id = "phpitz_reactive"
+    display_name = "pHPitz reactive"
+    valid_substances = VALID_SUBSTANCES
+    description = "Computational model developed by Baard Kaasa as part of our CCS research on CO2 Impurities."
+    category = "ChemicalEquilibrium"

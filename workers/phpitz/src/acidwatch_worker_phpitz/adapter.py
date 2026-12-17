@@ -1,32 +1,50 @@
-import os
 from typing import Any
 
 from acidwatch_messaging.datamodel import Phase, TextResult
 from acidwatch_worker_runtime import RunResult
 
-from .definition import PhpitzSolubilityAdapter as PhpitzSolubilityDefinition
+from .definition import (
+    PhpitzReactiveAdapter as PhpitzReactiveDefinition,
+    PhpitzSolubilityAdapter as PhpitzSolubilityDefinition,
+)
+from .runner import run_phpitz
+
+
+class PhpitzReactiveAdapter(PhpitzReactiveDefinition):
+    async def run(self) -> RunResult:
+        data = await run_phpitz(
+            self.concentrations,
+            temperature=self.conditions.temperature,
+            pressure=self.conditions.pressure,
+            solubility=False,
+        )
+        final_concentrations = {
+            component: values["equil_ppm"]
+            for component, values in data["phase_reactions"].items()
+            if component != "CO2"
+        }
+
+        return (
+            [
+                Phase(
+                    kind="co2-rich",
+                    fraction=1.0,
+                    concentrations=final_concentrations,
+                )
+            ],
+            TextResult(data=data["raw"]),
+        )
 
 
 class PhpitzSolubilityAdapter(PhpitzSolubilityDefinition):
-    base_url = os.environ.get("PHPITZ_API_BASE_URI")
-
     async def run(self) -> RunResult:
-        res = await self.client.post(
-            "/api/run",
-            json={
-                "concentrations": {
-                    key.lower(): value for key, value in self.concentrations.items()
-                },
-                "temperature": self.conditions.temperature,
-                "pressure": self.conditions.pressure,
-                "reactive": False,
-                "cond_factor": self.parameters.heterogeneous_cond_factor,
-            },
-            timeout=60.0,
+        data = await run_phpitz(
+            self.concentrations,
+            temperature=self.conditions.temperature,
+            pressure=self.conditions.pressure,
+            reactive=False,
+            cond_factor=self.parameters.heterogeneous_cond_factor,
         )
-        res.raise_for_status()
-
-        data = res.json()
         return self._extract_phases(data), TextResult(data=data["raw"], label="Text")
 
     def _extract_phases(self, data: dict[str, Any]) -> list[Phase]:
