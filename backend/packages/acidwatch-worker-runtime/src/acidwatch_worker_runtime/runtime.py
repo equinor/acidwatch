@@ -183,28 +183,33 @@ class AdapterWorker:
 
 
 async def run_worker(
-    adapter_type: type[BaseAdapter],
+    *adapter_types: type[BaseAdapter],
     broker_url: str,
     backend: str = "",
 ) -> None:
     queues = [
-        job_queue_name(adapter_type.model_id),
+        *(job_queue_name(adapter_type.model_id) for adapter_type in adapter_types),
         RESULTS_QUEUE,
         HEARTBEATS_QUEUE,
     ]
     transport = create_transport(broker_url, queues, backend)
     async with transport:
-        await AdapterWorker(adapter_type, transport).run()
+        await asyncio.gather(
+            *(
+                AdapterWorker(adapter_type, transport).run()
+                for adapter_type in adapter_types
+            )
+        )
 
 
-def run_worker_from_environment(adapter_type: type[BaseAdapter]) -> None:
+def run_worker_from_environment(*adapter_types: type[BaseAdapter]) -> None:
     broker_url = os.environ.get("BROKER_URL")
     if broker_url is None:
         raise RuntimeError("BROKER_URL must be configured")
     asyncio.run(
         run_worker(
-            adapter_type,
-            broker_url,
-            os.environ.get("BROKER_TRANSPORT", ""),
+            *adapter_types,
+            broker_url=broker_url,
+            backend=os.environ.get("BROKER_TRANSPORT", ""),
         )
     )

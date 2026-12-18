@@ -125,8 +125,7 @@ in
       "arcs"
       "example"
       "gibbs-minimization"
-      "phpitz-reactive"
-      "phpitz-solubility"
+      "phpitz"
       "srk-vanlaar"
       "tocomo"
     ]
